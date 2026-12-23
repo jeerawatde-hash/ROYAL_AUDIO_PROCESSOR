@@ -5,7 +5,7 @@ MainComponent::MainComponent()
 {
     setSize(1280, 820);
 
-    const auto error = deviceManager.initialiseWithDefaultDevices(2, 2);
+    lastStartupError = deviceManager.initialiseWithDefaultDevices(1, 2);
     deviceManager.addAudioCallback(&engine);
 
     title.setText("ROYAL AUDIO PROCESSOR", juce::dontSendNotification);
@@ -13,18 +13,15 @@ MainComponent::MainComponent()
     title.setColour(juce::Label::textColourId, juce::Colour(0xfff8fafc));
     addAndMakeVisible(title);
 
-    status.setText(error.isEmpty() ? "AUDIO ENGINE READY" : "AUDIO DEVICE: " + error,
-                   juce::dontSendNotification);
-    status.setColour(juce::Label::textColourId,
-                     error.isEmpty() ? juce::Colour(0xff86efac) : juce::Colour(0xfffca5a5));
     addAndMakeVisible(status);
+    updateStatusText();
 
-    deviceButton.addListener(this);
-    flatButton.addListener(this);
-    bypassButton.addListener(this);
-    addAndMakeVisible(deviceButton);
-    addAndMakeVisible(flatButton);
-    addAndMakeVisible(bypassButton);
+    for (auto* button : { &deviceButton, &feedbackButton, &clearNotchButton,
+                          &limiterButton, &flatButton, &bypassButton })
+    {
+        button->addListener(this);
+        addAndMakeVisible(button);
+    }
 
     masterLabel.setText("MASTER OUTPUT", juce::dontSendNotification);
     masterLabel.setColour(juce::Label::textColourId, juce::Colours::lightgrey);
@@ -107,6 +104,44 @@ void MainComponent::showAudioSettings()
     options.launchAsync();
 }
 
+void MainComponent::updateStatusText()
+{
+    const auto* device = deviceManager.getCurrentAudioDevice();
+    if (device == nullptr)
+    {
+        const juce::String msg = lastStartupError.isNotEmpty()
+                                     ? "AUDIO DEVICE: " + lastStartupError
+                                     : "AUDIO DEVICE: NOT OPEN";
+        status.setColour(juce::Label::textColourId, juce::Colour(0xfffca5a5));
+        status.setText(msg, juce::dontSendNotification);
+        return;
+    }
+
+    juce::String text = "AUDIO ENGINE READY";
+    text += "  |  FEEDBACK: ";
+    if (feedbackEnabled)
+        text += "ON (" + juce::String(engine.getActiveFeedbackNotchCount()) + "/"
+                + juce::String(RoyalAudioEngine::maxFeedbackNotches) + " NOTCHES)";
+    else
+        text += "OFF";
+
+    text += "  |  LIMITER: ";
+    if (limiterEnabled)
+    {
+        const float grDb = engine.getLimiterGainReductionDb();
+        text += "-1 dBFS";
+        if (grDb < -0.1f)
+            text += " [GR " + juce::String(grDb, 1) + " dB]";
+    }
+    else
+    {
+        text += "OFF";
+    }
+
+    status.setColour(juce::Label::textColourId, juce::Colour(0xff86efac));
+    status.setText(text, juce::dontSendNotification);
+}
+
 void MainComponent::paint(juce::Graphics& g)
 {
     g.fillAll(juce::Colour(0xff0b1120));
@@ -145,10 +180,17 @@ void MainComponent::paint(juce::Graphics& g)
 
 void MainComponent::resized()
 {
-    title.setBounds(24, 16, 520, 48);
-    deviceButton.setBounds(getWidth() - 375, 22, 138, 36);
-    flatButton.setBounds(getWidth() - 228, 22, 105, 36);
-    bypassButton.setBounds(getWidth() - 114, 22, 96, 36);
+    title.setBounds(24, 16, 460, 48);
+
+    // Top-right button strip (right to left)
+    int rx = getWidth() - 20;
+    bypassButton.setBounds(rx - 96, 22, 96, 36);       rx -= 104;
+    flatButton.setBounds(rx - 98, 22, 98, 36);         rx -= 106;
+    limiterButton.setBounds(rx - 106, 22, 106, 36);    rx -= 114;
+    clearNotchButton.setBounds(rx - 92, 22, 92, 36);   rx -= 100;
+    feedbackButton.setBounds(rx - 116, 22, 116, 36);   rx -= 124;
+    deviceButton.setBounds(rx - 130, 22, 130, 36);
+
     status.setBounds(25, 68, getWidth() - 50, 22);
 
     masterLabel.setBounds(28, 104, 140, 24);
@@ -174,6 +216,7 @@ void MainComponent::resized()
 void MainComponent::timerCallback()
 {
     engine.getSpectrum(spectrumData);
+    updateStatusText();
     repaint(24, 606, getWidth() - 48, getHeight() - 620);
 }
 
@@ -200,6 +243,25 @@ void MainComponent::buttonClicked(juce::Button* button)
     if (button == &deviceButton)
     {
         showAudioSettings();
+    }
+    else if (button == &feedbackButton)
+    {
+        feedbackEnabled = !feedbackEnabled;
+        engine.setFeedbackProtection(feedbackEnabled);
+        feedbackButton.setButtonText(feedbackEnabled ? "FEEDBACK: ON" : "FEEDBACK: OFF");
+        updateStatusText();
+    }
+    else if (button == &clearNotchButton)
+    {
+        engine.resetFeedbackNotches();
+        updateStatusText();
+    }
+    else if (button == &limiterButton)
+    {
+        limiterEnabled = !limiterEnabled;
+        engine.setLimiterEnabled(limiterEnabled);
+        limiterButton.setButtonText(limiterEnabled ? "LIMITER: ON" : "LIMITER: OFF");
+        updateStatusText();
     }
     else if (button == &flatButton)
     {

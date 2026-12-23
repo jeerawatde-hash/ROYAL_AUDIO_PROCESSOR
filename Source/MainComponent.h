@@ -19,6 +19,7 @@ private:
     void sliderValueChanged(juce::Slider*) override;
     void buttonClicked(juce::Button*) override;
     void showAudioSettings();
+    void updateStatusText();
 
     static juce::String formatFrequency(float hz);
 
@@ -32,6 +33,9 @@ private:
     juce::Label spectrumTitle;
 
     juce::TextButton deviceButton { "AUDIO DEVICES" };
+    juce::TextButton feedbackButton { "FEEDBACK: ON" };
+    juce::TextButton clearNotchButton { "CLR NOTCH" };
+    juce::TextButton limiterButton { "LIMITER: ON" };
     juce::TextButton flatButton { "FLAT (0 dB)" };
     juce::TextButton bypassButton { "BYPASS: OFF" };
 
@@ -40,6 +44,9 @@ private:
     std::array<juce::Label, RoyalAudioEngine::bandCount> bandLabels;
     std::array<float, RoyalAudioEngine::spectrumBins> spectrumData {};
 
+    juce::String lastStartupError;
+    bool feedbackEnabled = true;
+    bool limiterEnabled = true;
     bool bypassEnabled = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MainComponent)

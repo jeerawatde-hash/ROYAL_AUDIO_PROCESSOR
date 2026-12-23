@@ -5,7 +5,7 @@ class RoyalAudioApplication final : public juce::JUCEApplication
 {
 public:
     const juce::String getApplicationName() override { return "ROYAL AUDIO PROCESSOR"; }
-    const juce::String getApplicationVersion() override { return "1.1.1"; }
+    const juce::String getApplicationVersion() override { return "1.2.1"; }
     bool moreThanOneInstanceAllowed() override { return true; }
 
     void initialise(const juce::String&) override
@@ -32,7 +32,7 @@ public:
             setUsingNativeTitleBar(true);
             setContentOwned(new MainComponent(), true);
             setResizable(true, true);
-            setResizeLimits(960, 620, 3840, 2160);
+            setResizeLimits(1080, 620, 3840, 2160);
             centreWithSize(1280, 820);
             setVisible(true);
         }
